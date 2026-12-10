@@ -17,7 +17,9 @@ async def async_setup_entry(hass, entry):
     cloud = getattr(getattr(device, "_protocol", None), "cloud", None)
     if cloud is None or not getattr(cloud, "logged_in", False):
         raise ConfigEntryNotReady("Dreame/MOVA cloud connection is not ready")
-    manager = LiveCamera(hass, cloud, entry.options.get("pin", entry.data.get("pin", "")), entry.options.get("max_duration", entry.data.get("max_duration", 120)))
+    option = lambda key, default: entry.options.get(key, entry.data.get(key, default))
+    manager = LiveCamera(hass, cloud, option("pin", ""), option("max_duration", 120),
+                         mova_url=option("mova_url", ""), robot_ip=option("robot_ip", ""))
     entry.runtime_data = manager
 
     async def async_stop_camera(event):

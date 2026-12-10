@@ -1,3 +1,11 @@
+# 0.3.1-mova.1 (experimental fork)
+
+- Optional MOVA Local transport (options `mova_url`, `robot_ip`): for a robot that runs on the MOVA Local
+  add-on instead of the vendor cloud. Camera status and monitor start/stop go to the add-on's
+  `/api/linkvisual/*` routes (fork branch `linkvisual-monitor`); the add-on verifies the PIN and keeps the
+  monitor alive. Cloud identity, stream query, signaling and the LAN receiver are unchanged.
+- Without `mova_url` the integration behaves as 0.3.1.
+
 # 0.3.1
 
 - Complete LAN startup with the native SDK's separate start-play request after

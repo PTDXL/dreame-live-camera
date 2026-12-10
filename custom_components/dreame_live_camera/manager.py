@@ -17,8 +17,11 @@ FIRST_FRAME_TIMEOUT = 20
 
 
 class LiveCamera:
-    def __init__(self, hass, cloud, pin, duration):
+    def __init__(self, hass, cloud, pin, duration, mova_url="", robot_ip=""):
         self.hass, self.cloud, self.pin, self.duration = hass, cloud, pin, duration
+        # MOVA Local transport (experimental): the robot runs on the MOVA Local add-on instead of the vendor
+        # cloud, so robot actions go to the add-on's LinkVisual routes; only the video signaling stays in the cloud.
+        self.mova_url, self.robot_ip = mova_url.rstrip("/"), robot_ip
         self.active = False
         self.stage = "Off"
         self.frames = 0
@@ -48,7 +51,21 @@ class LiveCamera:
     async def call(self, function, *args):
         return await self.hass.async_add_executor_job(function, *args)
 
+    async def mova(self, method, path, payload=None):
+        session = async_get_clientsession(self.hass)
+        async with session.request(method, f"{self.mova_url}{path}", json=payload, timeout=30) as response:
+            body = await response.json(content_type=None)
+            if response.status != 200 or not isinstance(body, dict) or not body.get("ok"):
+                raise RuntimeError(f"MOVA Local answered HTTP {response.status}")
+            return body
+
     async def state(self):
+        if self.mova_url:
+            body = await self.mova("GET", "/api/linkvisual/state")
+            if body.get("code") != 0:
+                raise RuntimeError("Camera status unavailable")
+            value = body.get("value")
+            return json.loads(value) if isinstance(value, str) else value or {}
         rows = await self.call(self.cloud.get_properties, "10001.1")
         for row in rows or []:
             if row.get("key") == "10001.1":
@@ -81,9 +98,8 @@ class LiveCamera:
                     current = await self.state()
                     if current.get("status") == 1:
                         raise RuntimeError("Close the camera in the manufacturer app first")
-                    info = await self.call(self.cloud.get_device_info)
                     try:
-                        host = device_address(info)
+                        host = self.robot_ip or device_address(await self.call(self.cloud.get_device_info))
                     except ValueError:
                         host = None
                     if not self.cloud._stream_key:
@@ -94,8 +110,22 @@ class LiveCamera:
                     if not response or response.get("code") != 0:
                         raise RuntimeError("Video account authentication failed")
                     await identity.authenticate(response["data"])
-                    self.session = hashlib.md5(f"{self.cloud._uuid}_{int(time.time()*1000)}".encode()).hexdigest()
                     self.cleanup_ok = False
+                    if self.mova_url:
+                        # The add-on verifies the PIN, starts the monitor with token "alify" and this channelId,
+                        # and keeps it alive; it answers with the session it used.
+                        self.session = (await self.mova("POST", "/api/linkvisual/start", {"channelId":channel_id}))["session"]
+                        self.active = True
+                        self.frames, self.image = 0, None
+                        self.lease = asyncio.get_running_loop().call_later(self.duration, lambda:self.background(self.async_stop("Session limit reached"), "limit"))
+                        self.tasks.append(self.background(self.media(identity, channel_id, host), "media"))
+                        async with self.condition:
+                            await self.condition.wait_for(lambda:self.image is not None or not self.active)
+                        if self.image is None:
+                            raise RuntimeError("No video frames received")
+                        self.grace = asyncio.get_running_loop().call_later(30, lambda:self.background(self.stop_if_unwatched(), "idle"))
+                        return
+                    self.session = hashlib.md5(f"{self.cloud._uuid}_{int(time.time()*1000)}".encode()).hexdigest()
                     for aiid, piid, params in [(4,1100,{"open":True}), (7,11,{})]:
                         await self.action(aiid, piid, params)
                     params = {"token":"alify", "channelId":channel_id, "area":"4", "operType":"monitor", "operation":"start"}
@@ -304,7 +334,15 @@ class LiveCamera:
                 task.cancel()
         await asyncio.gather(*(t for t in tasks if t is not current), return_exceptions=True)
         await self._close_media()
-        if self.session:
+        if self.session and self.mova_url:
+            try:
+                await self.mova("POST", "/api/linkvisual/stop", {})
+                self.cleanup_ok = True
+            except Exception:
+                reason = "Camera cleanup could not be confirmed"
+                self.cleanup_ok = False
+            self.session = None
+        elif self.session:
             try:
                 state = await self.state()
                 if state.get("session") == self.session and state.get("status") == 1:

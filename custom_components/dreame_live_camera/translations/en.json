@@ -8,13 +8,15 @@
         "data": {
           "vacuum_entity_id": "Vacuum",
           "pin": "Camera PIN (optional until configured)",
-          "max_duration": "Maximum session duration (seconds)"
+          "max_duration": "Maximum session duration (seconds)",
+          "mova_url": "MOVA Local add-on URL (experimental, e.g. http://127.0.0.1:8099)",
+          "robot_ip": "Robot LAN address (when the robot is not on the vendor cloud)"
         }
       }
     },
     "error": {
       "invalid_vacuum": "Select an existing Dreame Vacuum entity",
-      "invalid_pin": "Use 4\u201312 digits"
+      "invalid_pin": "Use 4–12 digits"
     },
     "abort": {
       "already_configured": "This vacuum already has a live camera"
@@ -27,12 +29,14 @@
         "description": "Leave PIN omitted to keep the saved PIN. Enter an empty value to clear it.",
         "data": {
           "pin": "Camera PIN",
-          "max_duration": "Maximum session duration (seconds)"
+          "max_duration": "Maximum session duration (seconds)",
+          "mova_url": "MOVA Local add-on URL (experimental, e.g. http://127.0.0.1:8099)",
+          "robot_ip": "Robot LAN address (when the robot is not on the vendor cloud)"
         }
       }
     },
     "error": {
-      "invalid_pin": "Use 4\u201312 digits"
+      "invalid_pin": "Use 4–12 digits"
     }
   }
 }

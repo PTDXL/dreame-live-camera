@@ -16,6 +16,9 @@ def schema(defaults, include_vacuum=True):
     # Never prefill a saved PIN into form responses.
     fields[vol.Optional("pin")] = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
     fields[vol.Required("max_duration", default=defaults.get("max_duration", 120))] = vol.All(vol.Coerce(int), vol.Range(min=30, max=600))
+    # Experimental: robot on the MOVA Local add-on (e.g. http://127.0.0.1:8099) and its LAN address.
+    fields[vol.Optional("mova_url", default=defaults.get("mova_url", ""))] = str
+    fields[vol.Optional("robot_ip", default=defaults.get("robot_ip", ""))] = str
     return vol.Schema(fields)
 
 
