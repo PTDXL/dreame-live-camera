@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import hashlib
 import json
 import time
@@ -15,6 +16,8 @@ from .rtmp import Receiver as RelayReceiver
 
 FIRST_FRAME_TIMEOUT = 20
 
+
+_LOGGER = logging.getLogger(__name__)
 
 class LiveCamera:
     def __init__(self, hass, cloud, pin, duration, mova_url="", robot_ip=""):
@@ -63,7 +66,10 @@ class LiveCamera:
         if self.mova_url:
             body = await self.mova("GET", "/api/linkvisual/state")
             if body.get("code") != 0:
-                raise RuntimeError("Camera status unavailable")
+                # Some robots (dreame.vacuum.r2338a) answer -1 for 10001.1: treat it as "not open"; the add-on
+                # refuses a second viewer itself.
+                _LOGGER.debug("Camera status not readable (code %s); assuming closed", body.get("code"))
+                return {}
             value = body.get("value")
             return json.loads(value) if isinstance(value, str) else value or {}
         rows = await self.call(self.cloud.get_properties, "10001.1")
@@ -151,6 +157,9 @@ class LiveCamera:
                     # If the user turns it on but never opens a viewer, end it.
                     self.grace = asyncio.get_running_loop().call_later(30, lambda:self.background(self.stop_if_unwatched(), "idle"))
             except BaseException as error:
+                # Only our own messages and exception types; never SDK texts, URLs or tokens.
+                _LOGGER.debug("Camera start failed at stage %r: %s%s", self.stage, type(error).__name__,
+                              f" ({error})" if isinstance(error, RuntimeError) else "")
                 await self._stop("Camera connection failed")
                 if isinstance(error, asyncio.CancelledError):
                     raise
@@ -194,8 +203,10 @@ class LiveCamera:
                 await self._play(receiver, input_format)
             except asyncio.CancelledError:
                 raise
-            except Exception:
+            except Exception as error:
                 # Never expose SDK exceptions, signed URLs or media in logs/state.
+                _LOGGER.debug("Video transport %s failed: %s%s", transport, type(error).__name__,
+                              f" ({error})" if isinstance(error, RuntimeError) else "")
                 if transport == "direct_lan":
                     self.fallback_reason = "LAN video unavailable"
             finally:
