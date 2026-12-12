@@ -15,6 +15,7 @@ from .media import device_address
 from .rtmp import Receiver as RelayReceiver
 
 FIRST_FRAME_TIMEOUT = 20
+IDLE_GRACE = 60  # seconds a started camera waits for its first viewer
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -129,7 +130,7 @@ class LiveCamera:
                             await self.condition.wait_for(lambda:self.image is not None or not self.active)
                         if self.image is None:
                             raise RuntimeError("No video frames received")
-                        self.grace = asyncio.get_running_loop().call_later(30, lambda:self.background(self.stop_if_unwatched(), "idle"))
+                        self.grace = asyncio.get_running_loop().call_later(IDLE_GRACE, lambda:self.background(self.stop_if_unwatched(), "idle"))
                         return
                     self.session = hashlib.md5(f"{self.cloud._uuid}_{int(time.time()*1000)}".encode()).hexdigest()
                     for aiid, piid, params in [(4,1100,{"open":True}), (7,11,{})]:
@@ -155,7 +156,7 @@ class LiveCamera:
                     if self.image is None:
                         raise RuntimeError("No video frames received")
                     # If the user turns it on but never opens a viewer, end it.
-                    self.grace = asyncio.get_running_loop().call_later(30, lambda:self.background(self.stop_if_unwatched(), "idle"))
+                    self.grace = asyncio.get_running_loop().call_later(IDLE_GRACE, lambda:self.background(self.stop_if_unwatched(), "idle"))
             except BaseException as error:
                 # Only our own messages and exception types; never SDK texts, URLs or tokens.
                 _LOGGER.debug("Camera start failed at stage %r: %s%s", self.stage, type(error).__name__,
@@ -183,7 +184,8 @@ class LiveCamera:
 
     async def media(self, identity, channel_id, host):
         """Prefer LAN, then try relay once without extending the session lease."""
-        for transport in ("direct_lan", "cloud_relay"):
+        # MOVA Local: LAN only. The robot reaches no relay there, and the video must not leave the house.
+        for transport in (("direct_lan",) if self.mova_url else ("direct_lan", "cloud_relay")):
             if not self.active:
                 return
             self.transport = transport
