@@ -4,6 +4,14 @@
     "step": {
       "user": {
         "title": "Dreame Live Camera",
+        "description": "Where does the robot run?",
+        "menu_options": {
+          "vacuum": "On the Dreame/MOVA cloud (Dreame Vacuum integration)",
+          "mova": "On the MOVA Local add-on (experimental, own Dreame login)"
+        }
+      },
+      "vacuum": {
+        "title": "Dreame Live Camera",
         "description": "Choose an existing Dreame/MOVA vacuum. Live video starts only when you turn on the camera or press Start. The camera PIN is stored in Home Assistant configuration and never exposed as an entity attribute.",
         "data": {
           "vacuum_entity_id": "Vacuum",
@@ -12,11 +20,30 @@
           "mova_url": "MOVA Local add-on URL (experimental, e.g. http://127.0.0.1:8099)",
           "robot_ip": "Robot LAN address (when the robot is not on the vendor cloud)"
         }
+      },
+      "mova": {
+        "title": "Robot on MOVA Local",
+        "description": "The Dreame account is used only to set up the video session with Alibaba; robot commands go to the add-on, which verifies the camera PIN. Needs the add-on option camera_linkvisual and the robot allowed to reach the Alibaba IoT MQTT.",
+        "data": {
+          "dreame_username": "Dreame account e-mail",
+          "dreame_password": "Dreame account password",
+          "country": "Account region",
+          "model": "Robot model (optional, e.g. dreame.vacuum.r2338a)",
+          "mova_url": "MOVA Local add-on URL",
+          "robot_ip": "Robot LAN address",
+          "max_duration": "Maximum session duration (seconds)"
+        }
       }
     },
     "error": {
       "invalid_vacuum": "Select an existing Dreame Vacuum entity",
-      "invalid_pin": "Use 4–12 digits"
+      "invalid_pin": "Use 4–12 digits",
+      "auth_failed": "Dreame login refused",
+      "cannot_connect": "Could not reach the Dreame cloud",
+      "no_device": "No matching vacuum in this Dreame account",
+      "no_channel": "This robot has no LinkVisual channel",
+      "invalid_url": "Use an http:// or https:// URL",
+      "invalid_ip": "Enter the robot's LAN address"
     },
     "abort": {
       "already_configured": "This vacuum already has a live camera"

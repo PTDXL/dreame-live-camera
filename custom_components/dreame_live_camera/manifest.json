@@ -13,7 +13,9 @@
   "iot_class": "cloud_push",
   "requirements": [
     "aioice==0.10.2",
-    "pycryptodome==3.24.0"
+    "pycryptodome==3.24.0",
+    "paho-mqtt",
+    "pyOpenSSL"
   ],
   "codeowners": [
     "@felixsteghofer"

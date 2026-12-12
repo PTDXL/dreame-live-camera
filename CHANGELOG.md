@@ -4,6 +4,9 @@
   add-on instead of the vendor cloud. Camera status and monitor start/stop go to the add-on's
   `/api/linkvisual/*` routes (fork branch `linkvisual-monitor`); the add-on verifies the PIN and keeps the
   monitor alive. Cloud identity, stream query, signaling and the LAN receiver are unchanged.
+- New setup choice "On the MOVA Local add-on": the integration logs in to the Dreame account itself
+  (client vendored from Tasshack/dreame-vacuum, MIT, `dreame_cloud.py`), so the dreame_vacuum integration is
+  not needed. The account is used only for the Alibaba auth code and the LinkVisual channel.
 - Without `mova_url` the integration behaves as 0.3.1.
 
 # 0.3.1
